@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="src/css/main.css">
+    <link rel="stylesheet" href="src/css/form.css">
+    <link rel="stylesheet" href="src/css/kit.css">
+    <link rel="stylesheet" href="src/css/kit-edit.css">
+    <link rel="stylesheet" href="src/css/user-edit.css">
+    <link rel="stylesheet" href="src/css/media.css">
+    <title>Редактор</title>
+</head>
+<body>
+<?php 
+    session_start();
+    include "header.php";
+    if(!$_SESSION['user']['id']){
+        unset($_SESSION['user']);
+        session_destroy();
+        header('Location: ../index.php');
+    }
+    if(isset($_POST['submit-kit-change'])){
+        header('Location: personal-area.php');
+    }
+    $_SESSION["id_kit"] = $_GET["id_kit"];
+    $card_id =  $_SESSION["id_kit"];
+
+    if(isset($_POST['submit-kit'])){
+        $kitname = $_POST['name'];
+        $kitlanguage = $_POST['language'];
+        $kitlevel = $_POST['level'];
+        $kitagree = $_POST['agree'];
+
+        $iduser = $_SESSION['user']['id'];
+        $length = count($_POST["values"]);
+
+        $_SESSION['message'] = 'Набор создан';
+
+        $sql = "SELECT id FROM cards ORDER BY id DESC LIMIT 1";
+        $result = mysqli_query($connect, $sql);
+        $row = mysqli_fetch_assoc($result);
+        $lastid = $row['id'];
+        $newid = $lastid + 1;
+
+        for($n = 0; $n < $length; $n++){
+            $value = $_POST['values'][$n];
+            $translate = $_POST['translate'][$n];
+            $imageid = $_POST['image'][$n];
+            mysqli_query($connect, "INSERT INTO words (id, value, translation, cards_id, image_id) VALUES (NULL, '$value', '$translate', '$newid', $imageid);");
+        }
+        if($kitagree){
+            mysqli_query($connect, "INSERT INTO `cards` (`id`, `id_user`, `is_show`, `name`, `language`, `level`, `cards_number`) VALUES (NULL, '$iduser', '$kitagree', '$kitname', '$kitlanguage', '$kitlevel', '$length')");
+        }
+    }
+    $sql = "SELECT * FROM `languages`";
+	if(!$result = $connect->query($sql))
+		return die ("Ошибка получения данных: ". $connect->error);
+
+		while($row = $result->fetch_assoc())
+		$language .= sprintf('
+					<option id="%s" value="%s">%s</option>
+		', $row['id'], $row["id"], $row['name']);
+    
+    $sql = "SELECT * FROM `level`";
+	if(!$result = $connect->query($sql))
+		return die ("Ошибка получения данных: ". $connect->error);
+
+		while($row = $result->fetch_assoc())
+		$level .= sprintf('
+					<option id="%s" value="%s">%s</option>
+		', $row['id'], $row["id"], $row['name']);
+
+
+
+        $kitquery = "SELECT * FROM cards WHERE id='" . $_SESSION['id_kit'] . "'";
+        
+        $kitqueryres = mysqli_query($connect, $kitquery);
+        
+        if ($kitqueryres) {
+            $row = mysqli_fetch_assoc($kitqueryres);
+        } else {
+            echo "Ошибка выполнения запроса: " . mysqli_error($connect);
+        }
+        
+        $sqlwordsquery = "SELECT words.id, words.value, words.translation, words.image_id FROM words INNER JOIN cards ON words.cards_id=cards.id WHERE cards.id='" . $_SESSION['id_kit'] . "'";
+        if(!$result = $connect->query($sqlwordsquery))
+            return die ("Ошибка получения данных: ". $connect->error);
+        
+        while($row1 = $result->fetch_assoc()){
+            $words .= sprintf('
+                <div class="cards__item py-3">
+                    <!-- Добавляем скрытое поле для хранения word_id -->
+                    <input type="hidden" name="word_id[]" value="%s">
+                    <p class="item__description mb-0">Иностранное слово/фраза:</p>
+                    <div class="item__value px-3">
+                        <input maxlength="50" class="input" value="%s" name="values[]" type="text">
+                        <img src="../image/personal-area/pencil.svg" alt="#" class="">
+                    </div>
+                    <p class="item__description mb-0">Перевод:</p>
+                    <div class="item__value px-3">
+                        <input maxlength="50" class="input" value="%s" name="translate[]" type="text">
+                        <img src="../image/personal-area/pencil.svg" alt="#" class="">
+                    </div>
+                </div>
+            ', $row1['id'], $row1['value'], $row1['translation']);
+        }
+        
+        $iduser = $_SESSION['user']['id'];
+        if(isset($_POST['submit-kit-change'])){
+            $kitagree = $_POST['agree'];
+            $kitname = $_POST['name'];
+            $kitlanguage = $_POST['language'];
+            $kitlevel = $_POST['level'];
+            
+            $length = count($_POST['values']);
+
+            for($n = 0; $n < $length; $n++){
+                $word_id = $_POST['word_id'][$n];
+                $value = mysqli_real_escape_string($connect, $_POST['values'][$n]);
+                $translate = mysqli_real_escape_string($connect, $_POST['translate'][$n]);
+                mysqli_query($connect, "UPDATE words SET value = '$value', translation = '$translate', image_id = NULL WHERE id = $word_id;");
+            }
+            
+            if($kitagree){
+                mysqli_query($connect, "UPDATE cards SET id_user = '$iduser', is_show = '1', name = '$kitname', language = '$kitlanguage',  level = '$kitlevel' WHERE id = $card_id;");   
+            }
+            else{
+                mysqli_query($connect, "UPDATE cards SET id_user = '$iduser', is_show = '0', name = '$kitname', language = '$kitlanguage',  level = '$kitlevel' WHERE id = $card_id;");   
+            }     
+        }    
+        if(isset($_POST['delete-kit-change'])){
+            
+            mysqli_query($connect, "DELETE FROM words WHERE cards_id = $card_id");
+            mysqli_query($connect, "DELETE FROM favorites WHERE cards_id = $card_id");
+            mysqli_query($connect, "DELETE FROM cards WHERE id = $card_id");
+            header('Location: personal-area.php');
+        }
+
+        ?>
+    <main class="main container-xxl mt-4 pb-4">
+        <?php 
+                if($_SESSION['message']){
+                    echo '<div class="alert alert-warning alert-dismissible fade show message position-absolute error" role="alert">
+                    <strong>'.$_SESSION['message'].'</strong>!
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>';
+                    unset($_SESSION['message']);
+                }
+                ?>
+        <form method="POST" class="container-xxl main__form">
+            <div class="form__title d-flex flex-wrap align-items-center p-4">
+                <div class="form__kit-into d-flex flex-shrink-1 w-100">
+                    <input autocomplete="off" maxlength="30" required value="<?php echo $row['name'] ?>" class="me-5" placeholder="Название набора..." name="name" type="text">
+                    <select name='language' class="options__select ps-2 me-5">
+                        <option value="" disabled selected>Язык</option>
+                        <?php echo $language ?>
+                    </select>
+                    <select name='level' class="options__select ps-2">
+                        <option value="" disabled selected>Уровень</option>
+                        <?php echo $level ?>
+                    </select>
+                </div>
+                <label for="isname" class="d-flex align-items-center flex-shrink-1 mt-3 form__agreement"><input id="isname" name='agree' class="form__agreement-input me-2" value="1" type="checkbox"/>Другие пользователи могут видеть набор</label>
+            </div>
+            <p class="form__signature my-3 ps-4">Набор должен содержать минимум 5 слов*</p>
+            <div class="form__cards ps-1 d-flex flex-wrap mb-3">
+                <?php echo $words ?>
+            </div>
+            <button name='submit-kit-change' class="btn-general_blue btn btn-primary create-new-card" type="submit">Сохранить набор</button>
+            <button name='delete-kit-change' class="btn-general_blue btn btn-primary create-new-card" type="submit">Удалить набор</button>
+        </form>
+    </main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+</body>
+</html>
